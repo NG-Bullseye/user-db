@@ -30,20 +30,13 @@ The exact scoring definition is intentionally open and will be refined later;
 the contract is only: **0 = silent/idle room, 100 = maximum intensity**, report
 raw observations and let user-db's smoothing produce the stable sensor.
 
-## Hotpath-Architektur (Policy-Cache; konsolidiert aus neural/CLAUDE.md, 2026-07-15)
+## Hotpath
 
-Die Neural-Instanz ist **nicht** im Hotpath. Der Hotpath ist deterministisch: cortex `gateway.py::NeuralInterceptorLayer` (2s-Budget, fail-open) → `cortex:neural:hold:req` → `~/repos/watchdog/daemon/neural_hold.py` (systemd, ~3ms) → `cortex:neural:hold:reply`. Der Responder konsultiert vor seinem `default_pass` den **Policy-Cache**:
-
-- Key: `cortex:neural:policy:<event>:<source>` (z.B. `cortex:neural:policy:SlotApplyEvent:SCHEDULER`)
-- Value: JSON `{"verdict": "pass"|"modify"|"block", "reason": "…", "actions": […]}`
-- **IMMER mit TTL schreiben** (`SET … EX <sekunden>`, Richtwert ≤ 3600) — Regeln verfallen, nichts gilt ewig
-- Invalides JSON / invalider verdict / fehlender Key → Responder antwortet `pass` (fail-open)
-
-Neural liest den req-Stream **read-only** (nie XDEL/XTRIM, nie den Cursor des Responders anfassen) über den `hold-req`-Monitor-Log (`~/.cache/neural/monitors/hold-req.log`) oder direkt via `docker exec cortex-redis redis-cli XREVRANGE cortex:neural:hold:req + - COUNT n`. Kontextquellen read-only: `summary`-Feld, `cortex:state.context_priming`, Cerebellum-Daten.
+Der Hotpath ist cortex `~/cortex/gateway.py` `NeuralInterceptorLayer` (Permission Layer INTERCEPTOR): Slot-Events gehen per `coord:to_interceptor` an den Perception Judge, ohne Antwort bis `INTERCEPTOR_JUDGE_DEADLINE_S` laufen sie als `fallback_apply` weiter.
 
 ## Raumintensität (Implementierung)
 
-Der frühere Daemon `daemon/room_intensity.py` im neural-Repo (`neural-room-intensity.service`) ist retired (inactive seit 2026-09-07). Die **Raumintensität 0-100** berechnet cortex deterministisch in `~/cortex/perception.py` `check_room_intensity` (MB-577, alle 60 s aus `~/cortex/engine.py`, Normierung bei `ROOM_INTENSITY_REFERENCE`) und schreibt sie direkt in das Head-Feld `sensor.user_db_room_intensity` — ohne `sensor_report` an die user-db; `check_user_db_sensors()` überspringt `room_intensity` aus `state.json`.
+Der frühere Daemon `daemon/room_intensity.py` im neural-Repo (`neural-room-intensity.service`) ist retired (inactive seit 2026-09-07). Die **Raumintensität 0-100** berechnet cortex deterministisch in `~/cortex/perception/__init__.py` `check_room_intensity` (MB-577, alle 60 s aus `~/cortex/engine.py`, Normierung bei `ROOM_INTENSITY_REFERENCE` in `~/cortex/perception/room_intensity.py`) und schreibt sie direkt in das Head-Feld `tag:user_db.room_intensity` (Entity `sensor.user_db_room_intensity`) — ohne `sensor_report` an die user-db; `check_user_db_sensors()` überspringt `room_intensity` aus `state.json`.
 
 ## Combining both axes
 
