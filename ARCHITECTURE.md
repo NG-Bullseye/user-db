@@ -41,17 +41,3 @@ Registry-Absicht: `dormant` (`~/repos/monitor-mcp/registry.yaml`), MCP-Prozess l
 
 Kanon: `~/repos/speech-engine/ARCHITECTURE.md` § Standard (R1–R5).
 
-<!-- graph:auto:start -->
-## Graph-Auto (generated 2026-11-10 by `bin/arch_auto_block.py`, do not edit by hand)
-
-**Deep Modules** (cross-file edges):
-- `core.py` — 3
-- `server.py` — 2
-- `bootstrap.sh` — 1
-
-**Interfaces** (modules/symbols imported or called from other files):
-- `core.py` — used by 1 files
-
-**Bus connections** (redis / route / http nodes of the house graph):
-- none
-<!-- graph:auto:end -->
